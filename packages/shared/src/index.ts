@@ -17,12 +17,14 @@ export type HealthResponse = z.infer<typeof healthResponseSchema>;
 const nameSchema = z
   .string({ required_error: "Вкажіть ім'я" })
   .trim()
-  .min(1, "Вкажіть ім'я");
+  .min(1, "Вкажіть ім'я")
+  .max(80, "Ім'я має містити не більше 80 символів");
 
 const emailSchema = z
   .string({ required_error: 'Вкажіть email' })
   .trim()
   .min(1, 'Вкажіть email')
+  .max(254, 'Email має містити не більше 254 символів')
   .email('Вкажіть коректний email');
 
 const passwordSchema = z
