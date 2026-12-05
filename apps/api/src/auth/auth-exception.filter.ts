@@ -12,6 +12,7 @@ import type { Response } from 'express';
 
 import type { RequestWithTrace } from '@/common/request-context';
 import { errorDetails } from '@/common/error-details';
+import { requestInputs } from '@/common/request-inputs';
 
 import { AuthError } from './auth.error';
 
@@ -64,7 +65,7 @@ export class AuthExceptionFilter implements ExceptionFilter {
             path: request.path,
             route: this.route(request),
           },
-          error: errorDetails(exception),
+          error: errorDetails(exception, requestInputs(request)),
         }),
       );
     }

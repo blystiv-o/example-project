@@ -1,3 +1,5 @@
+import { redactRequestInputs, type RequestInput } from './request-inputs';
+
 export interface ErrorLocation {
   column?: number;
   file: string;
@@ -14,21 +16,34 @@ export interface ErrorDetails {
 }
 
 const STACK_FRAME_PATTERN = /^\s*at\s+(?:(.*?)\s+\()?(.+?):(\d+):(\d+)\)?$/;
+const FIRST_STACK_FRAME = /\n\s+at\s/;
 
-export function errorDetails(error: unknown): ErrorDetails {
+/**
+ * Describes an error for the log. Values the client sent with the request (`inputs`) are replaced
+ * with `<input:source>` in the message and in the message part of the stack, so the logged text
+ * keeps the shape of the defect without the user's data.
+ */
+export function errorDetails(error: unknown, inputs: readonly RequestInput[] = []): ErrorDetails {
   if (!(error instanceof Error)) {
-    return { name: 'UnknownError', message: String(error) };
+    return { name: 'UnknownError', message: redactRequestInputs(String(error), inputs) };
   }
 
   const frames = stackFrames(error.stack);
   const applicationLocation = frames.find((frame) => isApplicationFrame(frame.file));
   return {
     name: error.name,
-    message: error.message,
-    ...(error.stack ? { stack: error.stack } : {}),
+    message: redactRequestInputs(error.message, inputs),
+    ...(error.stack ? { stack: redactStackMessage(error.stack, inputs) } : {}),
     ...(frames[0] ? { location: frames[0] } : {}),
     ...(applicationLocation ? { application_location: applicationLocation } : {}),
   };
+}
+
+/** Frames are file paths from code; only the message that heads the stack can hold request data. */
+function redactStackMessage(stack: string, inputs: readonly RequestInput[]): string {
+  const framesAt = stack.search(FIRST_STACK_FRAME);
+  if (framesAt < 0) return redactRequestInputs(stack, inputs);
+  return redactRequestInputs(stack.slice(0, framesAt), inputs) + stack.slice(framesAt);
 }
 
 function stackFrames(stack?: string): ErrorLocation[] {

@@ -1,4 +1,4 @@
-import { type INestApplication } from '@nestjs/common';
+import { type INestApplication, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -114,6 +114,32 @@ describe('AuthController integration', () => {
       .send('email=user@example.com')
       .expect(415);
     expect(response.body.error.code).toBe('UNSUPPORTED_MEDIA_TYPE');
+  });
+
+  it('logs an unexpected error without the data the client sent', async () => {
+    const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    authService.login.mockRejectedValueOnce(
+      new Error('invalid input syntax for type uuid: "oksana.qa88349@i.ua"'),
+    );
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .set('Origin', 'https://money.example')
+      .send({ email: ' Oksana.QA88349@i.ua', password: 'secret123' })
+      .expect(500);
+
+    const record = logged.mock.calls
+      .map(
+        ([message]) =>
+          JSON.parse(String(message)) as {
+            event?: string;
+            error?: { message: string; stack: string };
+          },
+      )
+      .find((entry) => entry.event === 'request.failed');
+    expect(record?.error?.message).toBe('invalid input syntax for type uuid: "<input:body.email>"');
+    expect(JSON.stringify(record)).not.toContain('oksana.qa88349');
+    logged.mockRestore();
   });
 
   it('requires a session for me and clears the cookie idempotently on logout', async () => {

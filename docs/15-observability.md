@@ -69,3 +69,16 @@ docker compose up -d --force-recreate alloy
 ```logql
 {job="money-tracker-api", level="error", environment="development"} | json
 ```
+
+## Дані користувача в error-логах
+
+Неочікувані помилки (HTTP 500) логуються подією `request.failed` з полем `error` (`name`, `message`, `stack`, `location`, `application_location`). Перед записом у `error.message` і в повідомленні на початку `error.stack` кожне значення, яке клієнт надіслав у запиті (`params`, `query`, `body`), замінюється на `<input:джерело>`:
+
+```text
+invalid input syntax for type uuid: "oksana@i.ua"   →   invalid input syntax for type uuid: "<input:body.email>"
+value too long for type character varying(80)        →   без змін: 80 прийшло зі схеми, а не із запиту
+```
+
+Значення знаходиться і в тій формі, у якій застосунок його зберігає: без пробілів на краях, з NFC-нормалізацією, як надіслано або в нижньому регістрі (так зберігається email). Інакше регістр має збігатися: значення `expense` не замінює слово `Expense` у тексті коду. Не замінюються значення, коротші за 4 символи, і значення, що є частиною довшого слова. Так текст помилки зберігає форму дефекту для групування помилок і не містить даних користувача.
+
+Обмеження: механізм не бачить даних, які прийшли не із запиту (з бази чи від іншого сервісу), обрізаних або перетворених значень (хеш, base64), а також заголовків і cookies.
